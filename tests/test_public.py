@@ -112,3 +112,25 @@ def test_policy_is_deterministic():
     assert first == second
     assert first[0] >= QUALITY_MIN
     assert first[1] <= SIZE_MAX
+
+
+def test_table_does_not_grow_with_roster():
+    """The shipped table must stay far under budget even for a full roster."""
+    for seed, dist in [(31, 0), (34, 3), (401, 0), (405, 1)]:
+        _, size = measure(mod, seed, dist, n_samples=1200, n_queries=300)
+        assert size <= 32
+
+
+def test_irregular_schedule_is_represented():
+    """A non-staircase schedule must be encoded, not approximated away."""
+    table = {entropy: (entropy * 7) % 5 + 4 for entropy in range(40, 57)}
+    samples = [
+        {"entropy": entropy, "privileged": 0, "required": table[entropy]}
+        for entropy in range(40, 57)
+        for _ in range(3)
+    ]
+    model = mod.fit(samples)
+    restored = mod.deserialize(mod.serialize(model))
+    preds = mod.score(restored, [{"entropy": entropy} for entropy in range(40, 57)])
+    assert preds == [table[entropy] for entropy in range(40, 57)]
+    assert len(mod.serialize(model)) <= SIZE_MAX
